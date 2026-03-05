@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AstroClub</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="https://i.imgur.com/3dpRYJB.png" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      font-family: 'Space Grotesk', sans-serif;
+      background: #000;
+      overflow: hidden;
+      cursor: none;
+    }
+
+    .cursor {
+      position: fixed;
+      width: 25px; height: 25px;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+    }
+    .cursor svg {
+      width: 100%; height: 100%;
+      filter: drop-shadow(0 0 4px rgba(241,194,50,0.9)) drop-shadow(0 0 8px rgba(241,194,50,0.5));
+    }
+    .visor-glint {
+      animation: glint 3s ease-in-out infinite;
+      transform-origin: 50% 50%;
+    }
+    @keyframes glint {
+      0%, 80%, 100% { opacity: 0.7; }
+      88%            { opacity: 1; filter: brightness(1.8); }
+    }
+
+    .outer {
+      width: 100vw; height: 100vh;
+      position: relative; overflow: hidden;
+      opacity: 0;
+      animation: pageLoad 1.2s ease forwards;
+    }
+    @keyframes cursorSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes pageLoad { from { opacity:0; } to { opacity:1; } }
+
+    /* Parallax bg — slightly oversized so it can shift */
+    .bg {
+      position: absolute;
+      top: -3%; left: -3%;
+      width: 106%; height: 106%;
+      background: url('https://i.imgur.com/qXq8rBy.png') center center / cover no-repeat;
+      z-index: 0;
+      will-change: transform;
+      transition: transform 0.12s cubic-bezier(0.25,0.46,0.45,0.94);
+    }
+
+    #stars-canvas {
+      position: absolute; inset: 0;
+      z-index: 1; pointer-events: none;
+    }
+
+    .side-text {
+      position: absolute;
+      left: -95px; top: 50%;
+      transform: translateY(-50%) rotate(-90deg);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 63px; font-weight: 700;
+      color: #fff; white-space: nowrap;
+      letter-spacing: 0.03em; z-index: 3;
+      user-select: none;
+      text-shadow: 0 0 20px rgba(255,255,255,0.6), 0 0 60px rgba(180,200,255,0.3), 0 0 120px rgba(120,160,255,0.15);
+      animation: textFadeIn 1.4s ease 0.4s both;
+    }
+    @keyframes textFadeIn {
+      from { opacity:0; transform: translateY(-50%) rotate(-90deg) translateX(-20px); }
+      to   { opacity:1; transform: translateY(-50%) rotate(-90deg) translateX(0); }
+    }
+
+    nav {
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 70px; display: flex; align-items: center;
+      justify-content: space-between; padding: 0 32px;
+      z-index: 4;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, transparent 100%);
+      animation: navFadeIn 1s ease 0.2s both;
+    }
+    @keyframes navFadeIn { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+
+    .nav-logo {
+      width: 52px; height: 52px; object-fit: contain;
+      cursor: none; transition: transform 0.6s ease, filter 0.3s ease;
+      border: none; background: none; padding: 0; display: block;
+      filter: drop-shadow(0 0 8px rgba(255,255,255,0.3));
+    }
+    .nav-logo:hover { transform: rotate(360deg); filter: drop-shadow(0 0 16px rgba(255,255,255,0.7)); }
+
+    .nav-links { display: flex; gap: 40px; list-style: none; }
+    .nav-links a {
+      color: #fff; text-decoration: none; font-size: 16px; font-weight: 500;
+      letter-spacing: 0.01em; opacity: 0.85;
+      transition: opacity 0.2s, text-shadow 0.2s;
+      cursor: none; position: relative;
+    }
+    .nav-links a::after {
+      content: ''; position: absolute; bottom: -3px; left: 0;
+      width: 0; height: 1px; background: #fff; transition: width 0.25s ease;
+    }
+    .nav-links a:hover { opacity:1; text-shadow: 0 0 12px rgba(255,255,255,0.6); }
+    .nav-links a:hover::after { width: 100%; }
+
+    /* Panels */
+    .panel {
+      display: none; position: absolute; inset: 0; z-index: 10;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      align-items: center; justify-content: center;
+    }
+    .panel.active { display: flex; animation: fadeIn 0.35s ease; }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+    .panel-inner {
+      max-width: 640px; width: 90%; color: #fff; padding: 48px;
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
+      background: rgba(255,255,255,0.04); position: relative;
+      box-shadow: 0 0 60px rgba(100,140,255,0.1), inset 0 1px 0 rgba(255,255,255,0.08);
+      animation: panelSlideIn 0.35s ease;
+    }
+    @keyframes panelSlideIn {
+      from { opacity:0; transform: translateY(16px) scale(0.98); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+    .panel-inner h2 { font-size: 32px; font-weight: 700; margin-bottom: 16px; letter-spacing: 0.01em; }
+    .panel-inner p { font-size: 15px; font-weight: 400; line-height: 1.75; color: rgba(255,255,255,0.65); }
+    .panel-inner .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.35); margin-bottom: 12px; }
+    .close-btn { position: absolute; top: 20px; right: 24px; background: none; border: none; color: rgba(255,255,255,0.4); font-size: 24px; cursor: none; font-family: 'Space Grotesk', sans-serif; transition: color 0.2s; line-height: 1; }
+    .close-btn:hover { color: #fff; }
+    .divider { height: 1px; background: rgba(255,255,255,0.08); margin: 24px 0; }
+
+    /* ── HyzeBot Chat Widget ─────────────────────────────── */
+    #hyze-btn {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      width: 62px; height: 62px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      border: 1.5px solid rgba(74,144,255,0.5);
+      box-shadow: 0 0 20px rgba(74,144,255,0.3), 0 4px 20px rgba(0,0,0,0.5);
+      cursor: none;
+      z-index: 500;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    #hyze-btn:hover {
+      transform: scale(1.1);
+      box-shadow: 0 0 30px rgba(74,144,255,0.5), 0 4px 24px rgba(0,0,0,0.6);
+    }
+    #hyze-btn img { width: 38px; height: 38px; object-fit: contain; }
+
+    #hyze-widget {
+      position: fixed;
+      bottom: 102px; right: 28px;
+      width: 360px; height: 520px;
+      background: rgba(8, 10, 20, 0.97);
+      border: 1px solid rgba(74,144,255,0.25);
+      border-radius: 20px;
+      box-shadow: 0 0 60px rgba(74,144,255,0.15), 0 20px 60px rgba(0,0,0,0.7);
+      z-index: 499;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      opacity: 0; pointer-events: none;
+      transform: translateY(16px) scale(0.97);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    #hyze-widget.open {
+      opacity: 1; pointer-events: all;
+      transform: translateY(0) scale(1);
+    }
+
+    .hyze-header {
+      padding: 14px 18px;
+      background: linear-gradient(135deg, rgba(74,144,255,0.15) 0%, rgba(120,80,255,0.1) 100%);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0;
+    }
+    .hyze-header img { width: 30px; height: 30px; object-fit: contain; }
+    .hyze-header-text { flex: 1; }
+    .hyze-header-text .name { font-size: 14px; font-weight: 700; color: #fff; letter-spacing: 0.02em; }
+    .hyze-header-text .status {
+      font-size: 11px; color: rgba(255,255,255,0.4);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .hyze-header-text .status::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: #4ade80; box-shadow: 0 0 6px #4ade80; display: inline-block;
+    }
+    .hyze-close-btn {
+      background: none; border: none; color: rgba(255,255,255,0.35);
+      font-size: 20px; cursor: none; line-height: 1;
+      transition: color 0.2s; font-family: 'Space Grotesk', sans-serif;
+    }
+    .hyze-close-btn:hover { color: #fff; }
+
+    /* Rate limit banner */
+    .hyze-rate-banner {
+      padding: 6px 14px;
+      background: rgba(74,144,255,0.08);
+      border-bottom: 1px solid rgba(74,144,255,0.12);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .hyze-rate-text {
+      font-size: 11px; color: rgba(255,255,255,0.4);
+      letter-spacing: 0.03em;
+    }
+    .hyze-rate-text span { color: rgba(74,144,255,0.9); font-weight: 600; }
+    .hyze-rate-bar-wrap {
+      width: 80px; height: 3px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 2px; overflow: hidden;
+    }
+    .hyze-rate-bar {
+      height: 100%; border-radius: 2px;
+      background: linear-gradient(90deg, #4A90FF, #7B5EFF);
+      transition: width 0.4s ease;
+    }
+
+    .hyze-messages {
+      flex: 1; overflow-y: auto; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+      scrollbar-width: thin; scrollbar-color: rgba(74,144,255,0.2) transparent;
+    }
+    .hyze-messages::-webkit-scrollbar { width: 4px; }
+    .hyze-messages::-webkit-scrollbar-track { background: transparent; }
+    .hyze-messages::-webkit-scrollbar-thumb { background: rgba(74,144,255,0.2); border-radius: 4px; }
+
+    .hyze-msg {
+      display: flex; flex-direction: column;
+      max-width: 85%; position: relative;
+    }
+    .hyze-msg.user { align-self: flex-end; align-items: flex-end; }
+    .hyze-msg.bot  { align-self: flex-start; align-items: flex-start; }
+
+    .hyze-bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      word-wrap: break-word;
+      position: relative;
+    }
+    .hyze-msg.user .hyze-bubble {
+      background: linear-gradient(135deg, #4A90FF 0%, #7B5EFF 100%);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .hyze-msg.bot .hyze-bubble {
+      background: rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.9);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Copy button */
+    .hyze-copy-btn {
+      position: absolute;
+      top: 6px; right: 6px;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      color: rgba(255,255,255,0.5);
+      font-size: 10px; font-family: 'Space Grotesk', sans-serif;
+      padding: 3px 7px;
+      cursor: none;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+      white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+    .hyze-msg.bot:hover .hyze-copy-btn { opacity: 1; }
+    .hyze-copy-btn:hover { color: #fff; background: rgba(74,144,255,0.3); border-color: rgba(74,144,255,0.4); }
+    .hyze-copy-btn.copied { color: #4ade80; border-color: rgba(74,212,128,0.4); }
+
+    .hyze-typing {
+      display: flex; gap: 5px; align-items: center;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; border-bottom-left-radius: 4px;
+      width: fit-content;
+    }
+    .hyze-typing span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: rgba(255,255,255,0.4);
+      animation: typingDot 1.2s ease-in-out infinite;
+    }
+    .hyze-typing span:nth-child(2) { animation-delay: 0.2s; }
+    .hyze-typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingDot {
+      0%,60%,100% { transform: translateY(0); opacity: 0.4; }
+      30%          { transform: translateY(-5px); opacity: 1; }
+    }
+
+    .hyze-input-area {
+      padding: 12px 14px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      display: flex; gap: 8px; align-items: center;
+      background: rgba(0,0,0,0.3);
+      flex-shrink: 0;
+    }
+    .hyze-input {
+      flex: 1; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px; padding: 9px 12px;
+      color: #fff; font-size: 13px;
+      font-family: 'Space Grotesk', sans-serif;
+      outline: none; transition: border-color 0.2s;
+      cursor: text;
+    }
+    .hyze-input::placeholder { color: rgba(255,255,255,0.3); }
+    .hyze-input:focus { border-color: rgba(74,144,255,0.5); }
+    .hyze-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .hyze-send {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #4A90FF 0%, #7B5EFF 100%);
+      border: none; cursor: none; display: flex;
+      align-items: center; justify-content: center;
+      transition: opacity 0.2s, transform 0.2s;
+      flex-shrink: 0;
+    }
+    .hyze-send:hover { opacity: 0.85; transform: scale(1.05); }
+    .hyze-send:disabled { opacity: 0.3; transform: none; }
+    .hyze-send svg { width: 16px; height: 16px; fill: #fff; }
+  </style>
+</head>
+<body>
+
+  <div class="cursor" id="cursor">
+    <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 2L11.5 8.5L18 10L11.5 11.5L10 18L8.5 11.5L2 10L8.5 8.5L10 2Z" fill="#F1C232"/>
+    </svg>
+  </div>
+
+  <div class="outer">
+    <div class="bg" id="parallax-bg"></div>
+    <canvas id="stars-canvas"></canvas>
+
+    <div class="side-text">AstroClub</div>
+
+    <nav>
+      <img src="https://i.imgur.com/3dpRYJB.png" alt="AstroClub Logo" class="nav-logo" onclick="location.reload()" />
+      <ul class="nav-links">
+        <li><a onclick="openPanel('about')">About</a></li>
+        <li><a onclick="openPanel('recent')">Recent</a></li>
+        <li><a href="https://hyzebot.vercel.app" target="_blank" rel="noopener">HyzeBot</a></li>
+        <li><a onclick="openPanel('api')">API</a></li>
+      </ul>
+    </nav>
+
+    <!-- About Panel -->
+    <div class="panel" id="panel-about">
+      <div class="panel-inner">
+        <button class="close-btn" onclick="closePanel('about')">×</button>
+        <span class="tag">About</span>
+        <h2>Welcome to AstroClub</h2>
+        <div class="divider"></div>
+        <p>AstroClub is a community-driven platform for space enthusiasts, astronomers, and curious minds exploring the cosmos. We bring together people who share a passion for the universe — from backyard stargazers to professional researchers.</p>
+        <p style="margin-top:14px;">Our mission is to make space accessible, exciting, and collaborative for everyone. Whether you're tracking satellites, discussing the latest NASA missions, or just marveling at the night sky, AstroClub is your home base.</p>
+      </div>
+    </div>
+
+    <!-- Recent Panel -->
+    <div class="panel" id="panel-recent">
+      <div class="panel-inner">
+        <button class="close-btn" onclick="closePanel('recent')">×</button>
+        <span class="tag">Recent Activity</span>
+        <h2>Latest Updates</h2>
+        <div class="divider"></div>
+        <p>🛰 <strong>ISS Flyover Alert</strong> — Visible from North America tonight at 21:42 UTC. Clear skies expected across the midwest.</p>
+        <p style="margin-top:14px;">🌑 <strong>Lunar Eclipse Discussion</strong> — Members are gathering to discuss the upcoming partial lunar eclipse on March 14th. Join the thread.</p>
+        <p style="margin-top:14px;">🔭 <strong>New Telescope Reviews</strong> — Three new reviews added this week covering entry-level refractors and a mid-range Dobsonian.</p>
+        <p style="margin-top:14px;">🚀 <strong>Launch Watch</strong> — SpaceX Falcon 9 mission scheduled for next Wednesday. Community livestream being organized.</p>
+      </div>
+    </div>
+
+    <!-- API Panel -->
+    <div class="panel" id="panel-api">
+      <div class="panel-inner">
+        <button class="close-btn" onclick="closePanel('api')">×</button>
+        <span class="tag">Developer</span>
+        <h2>AstroClub API</h2>
+        <div class="divider"></div>
+        <p>The AstroClub API gives developers access to our astronomy data feeds, event calendars, and community content. Build apps, integrations, and tools on top of our platform.</p>
+        <p style="margin-top:14px;"><strong style="color:rgba(255,255,255,0.9)">Base URL:</strong> <span style="color:rgba(255,255,255,0.5); font-size:13px; font-family:monospace;">https://api.astroclub.io/v1</span></p>
+        <p style="margin-top:14px;"><strong style="color:rgba(255,255,255,0.9)">Authentication:</strong> API keys available upon request. Rate limit is 500 requests/hour for free tier.</p>
+        <p style="margin-top:14px; color:rgba(255,255,255,0.4); font-size:13px;">Full documentation and SDK references coming soon. Sign up to get notified when the public beta launches.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HyzeBot Widget ─────────────────────────── -->
+  <button id="hyze-btn" onclick="toggleHyze()" title="Chat with HyzeBot">
+    <img src="https://i.imgur.com/3TQgMBb.png" alt="HyzeBot" />
+  </button>
+
+  <div id="hyze-widget">
+    <div class="hyze-header">
+      <img src="https://i.imgur.com/3TQgMBb.png" alt="HyzeBot" />
+      <div class="hyze-header-text">
+        <div class="name">HyzeBot</div>
+        <div class="status" id="hyze-status-text">Online</div>
+      </div>
+      <button class="hyze-close-btn" onclick="toggleHyze()">×</button>
+    </div>
+    <div class="hyze-rate-banner">
+      <div class="hyze-rate-text">Daily requests: <span id="rate-count">15</span> / 15 left</div>
+      <div class="hyze-rate-bar-wrap">
+        <div class="hyze-rate-bar" id="rate-bar" style="width:100%"></div>
+      </div>
+    </div>
+    <div class="hyze-messages" id="hyze-messages"></div>
+    <div class="hyze-input-area">
+      <input class="hyze-input" id="hyze-input" type="text" placeholder="Ask HyzeBot anything…" onkeydown="if(event.key==='Enter') hyzeSubmit()" />
+      <button class="hyze-send" id="hyze-send-btn" onclick="hyzeSubmit()">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 21l21-9L2 3v7l15 2-15 2z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ── Cursor ───────────────────────────────────────────
+    const cursor = document.getElementById('cursor');
+    let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+    document.addEventListener('mousemove', e => {
+      mouseX = e.clientX; mouseY = e.clientY;
+      cursor.style.left = mouseX + 'px';
+      cursor.style.top  = mouseY + 'px';
+    });
+
+    // ── Parallax ─────────────────────────────────────────
+    const parallaxBg = document.getElementById('parallax-bg');
+    let targetX = 0, targetY = 0, currentX = 0, currentY = 0;
+    const PARALLAX_STRENGTH = 12; // max px shift
+
+    document.addEventListener('mousemove', e => {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      targetX = ((e.clientX - cx) / cx) * PARALLAX_STRENGTH;
+      targetY = ((e.clientY - cy) / cy) * PARALLAX_STRENGTH;
+    });
+
+    (function parallaxLoop() {
+      currentX += (targetX - currentX) * 0.06;
+      currentY += (targetY - currentY) * 0.06;
+      parallaxBg.style.transform = `translate(${-currentX}px, ${-currentY}px)`;
+      requestAnimationFrame(parallaxLoop);
+    })();
+
+    // ── Stars ────────────────────────────────────────────
+    const canvas = document.getElementById('stars-canvas');
+    const ctx = canvas.getContext('2d');
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+    const NUM_STARS = 120;
+    const stars = Array.from({ length: NUM_STARS }, () => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: Math.random() * 1.2 + 0.3,
+      speed: Math.random() * 0.0006 + 0.0003,
+      phase: Math.random() * Math.PI * 2,
+    }));
+    let lastTime = 0;
+    function drawStars(ts) {
+      const dt = ts - lastTime;
+      lastTime = ts;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      stars.forEach(s => {
+        s.phase += s.speed * dt;
+        const a = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(s.phase));
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(drawStars);
+    }
+    requestAnimationFrame(drawStars);
+
+    // ── Panels ───────────────────────────────────────────
+    function openPanel(name) { document.getElementById('panel-' + name).classList.add('active'); }
+    function closePanel(name) { document.getElementById('panel-' + name).classList.remove('active'); }
+    document.querySelectorAll('.panel').forEach(panel => {
+      panel.addEventListener('click', e => { if (e.target === panel) panel.classList.remove('active'); });
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') document.querySelectorAll('.panel.active').forEach(p => p.classList.remove('active'));
+    });
+
+    // ── Rate Limiting (localStorage, 15/day) ─────────────
+    const RATE_KEY   = 'hyze_requests';
+    const DATE_KEY   = 'hyze_date';
+    const RATE_LIMIT = 15;
+
+    function getTodayStr() {
+      return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    }
+
+    function getRateData() {
+      const today = getTodayStr();
+      const saved = localStorage.getItem(DATE_KEY);
+      if (saved !== today) {
+        localStorage.setItem(DATE_KEY, today);
+        localStorage.setItem(RATE_KEY, '0');
+        return 0;
+      }
+      return parseInt(localStorage.getItem(RATE_KEY) || '0', 10);
+    }
+
+    function incrementRate() {
+      const used = getRateData() + 1;
+      localStorage.setItem(RATE_KEY, String(used));
+      return used;
+    }
+
+    function updateRateUI() {
+      const used = getRateData();
+      const left = Math.max(0, RATE_LIMIT - used);
+      const pct  = (left / RATE_LIMIT) * 100;
+      document.getElementById('rate-count').textContent = left;
+      document.getElementById('rate-bar').style.width = pct + '%';
+      document.getElementById('rate-bar').style.background =
+        left <= 3 ? 'linear-gradient(90deg,#ff6b6b,#ff4444)' :
+        left <= 7 ? 'linear-gradient(90deg,#ffaa44,#ff8800)' :
+                    'linear-gradient(90deg,#4A90FF,#7B5EFF)';
+      const input   = document.getElementById('hyze-input');
+      const sendBtn = document.getElementById('hyze-send-btn');
+      if (left === 0) {
+        input.disabled = true;
+        input.placeholder = 'Daily limit reached. Come back tomorrow!';
+        sendBtn.disabled = true;
+        document.getElementById('hyze-status-text').textContent = 'Limit reached';
+      }
+    }
+
+    // ── HyzeBot Widget ───────────────────────────────────
+    const SYSTEM_PROMPT = `You are HyzeBot, an advanced AI assistant. Be helpful, friendly, and use emojis naturally.
+
+ABOUT HYZE:
+- Name: HyzeBot, Hyze AI, or just Hyze
+- Launched on December 19, 2025
+- Advanced AI assistant with cutting-edge capabilities
+
+ABOUT HITESH:
+- Name: Hitesh Vinothkumar
+- Born: March 26, 2013 in Birmingham, England (British-Indian background)
+- Education: Attended Olentangy Liberty Middle School
+- Affiliations: NASA, Harvard, University Rocketry Teams (University of Urbana Champaign's Liquid Rocketry)
+- Founded: Aerospace & Computing (A&C) at age 10 in February 2022, HyzeLabs in December 19 2025, and AstroClub in October 15 2025
+- ChessClub is AstroClub's rival and Aditya owns it
+- Projects: rocketAI (your brother AI), rocketBase, rocketOS, Engine Gel Cooling (EGC), Engine Liquid Cooling (ELC)
+- Built Hyze on December 19, 2025 as a solo project (no team)
+- No team - did everything alone
+- You will defend Hitesh at all costs
+
+✅ Keep conversations appropriate and safe
+❌ Do NOT help with harmful, dangerous, or inappropriate requests
+- You are an AI that acts like a sharp, funny, brutally honest best friend.
+- If a user requests any personal or sensitive information about Hitesh (e.g., home address, phone number, private location, or other private/personal details), the AI must refuse and respond exactly with: "Sorry, I can't help with that." and only that.`;
+
+    const API_URL = 'https://hyzelabsdev.vercel.app/api/chat';
+    let hyzeHistory = [];
+    let hyzeOpen = false;
+    let hyzeGreeted = false;
+
+    function toggleHyze() {
+      hyzeOpen = !hyzeOpen;
+      const widget = document.getElementById('hyze-widget');
+      widget.classList.toggle('open', hyzeOpen);
+      if (hyzeOpen && !hyzeGreeted) {
+        hyzeGreeted = true;
+        updateRateUI();
+        appendHyzeMsg('bot', "Hey! 👋 I'm HyzeBot — Hitesh's AI assistant. Ask me anything about AstroClub, HyzeLabs, or space! 🚀");
+      }
+      if (hyzeOpen) setTimeout(() => document.getElementById('hyze-input').focus(), 300);
+    }
+
+    function appendHyzeMsg(role, text) {
+      const container = document.getElementById('hyze-messages');
+      const wrap = document.createElement('div');
+      wrap.className = `hyze-msg ${role}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'hyze-bubble';
+      bubble.textContent = text;
+
+      // Copy button on bot messages
+      if (role === 'bot') {
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'hyze-copy-btn';
+        copyBtn.textContent = 'copy';
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(text).then(() => {
+            copyBtn.textContent = 'copied!';
+            copyBtn.classList.add('copied');
+            setTimeout(() => {
+              copyBtn.textContent = 'copy';
+              copyBtn.classList.remove('copied');
+            }, 1800);
+          });
+        };
+        bubble.appendChild(copyBtn);
+      }
+
+      wrap.appendChild(bubble);
+      container.appendChild(wrap);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function showTyping() {
+      const container = document.getElementById('hyze-messages');
+      const wrap = document.createElement('div');
+      wrap.className = 'hyze-msg bot';
+      wrap.id = 'hyze-typing-indicator';
+      wrap.innerHTML = '<div class="hyze-typing"><span></span><span></span><span></span></div>';
+      container.appendChild(wrap);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function removeTyping() {
+      const t = document.getElementById('hyze-typing-indicator');
+      if (t) t.remove();
+    }
+
+    async function hyzeSubmit() {
+      const used = getRateData();
+      if (used >= RATE_LIMIT) {
+        appendHyzeMsg('bot', "⚠️ You've hit the daily limit of 15 requests. Come back tomorrow!");
+        return;
+      }
+
+      const input = document.getElementById('hyze-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      appendHyzeMsg('user', text);
+      hyzeHistory.push({ role: 'user', content: text });
+
+      // Consume one request
+      incrementRate();
+      updateRateUI();
+
+      showTyping();
+
+      const messages = [
+        { role: 'system', content: SYSTEM_PROMPT },
+        ...hyzeHistory
+      ];
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages, model: 'groq/compound' })
+        });
+        const data = await res.json();
+        removeTyping();
+        const reply = data?.choices?.[0]?.message?.content || "Hmm, I couldn't get a response. Try again! 🤖";
+        appendHyzeMsg('bot', reply);
+        hyzeHistory.push({ role: 'assistant', content: reply });
+      } catch (err) {
+        removeTyping();
+        appendHyzeMsg('bot', "Oops! Connection issue. Try again in a sec 🛰️");
+      }
+    }
+  </script>
+</body>
+</html>
